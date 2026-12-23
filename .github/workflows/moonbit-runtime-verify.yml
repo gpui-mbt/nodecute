@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       profile_set:
-        description: "Matrix profile set (fast: node, full: node and static SDK)"
+        description: "Standard: fast 2 / full 4. Blacksmith trial: fast node only / full node and static SDK"
         type: choice
         options:
           - fast
@@ -144,6 +144,8 @@ jobs:
               },
           ]
           matrix = {"include": full_profiles if profile_set == "full" else fast_profiles}
+          if os.getenv("BLACKSMITH") == "true":
+              matrix = {"include": fast_profiles if profile_set == "full" else fast_profiles[:1]}
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
               fh.write(f"runs_on={json.dumps(runs_on)}\n")
