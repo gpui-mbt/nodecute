@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       profile_set:
-        description: "Matrix profile set to run (fast: 2 representative profiles, full: all 4 profiles)"
+        description: "Matrix profile set (fast: node, full: node and static SDK)"
         type: choice
         options:
           - fast
@@ -18,6 +18,10 @@ on:
           - "true"
           - "false"
         default: auto
+      use_blacksmith:
+        description: "Trial: Blacksmith Ubuntu 24.04 x64 (2 vCPU)"
+        type: boolean
+        default: false
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -57,6 +61,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_PROFILE_SET: ${{ inputs.profile_set }}
           INPUT_USE_GCP_SPOT: ${{ inputs.use_gcp_spot }}
+          BLACKSMITH: ${{ inputs.use_blacksmith }}
           VAR_GCP_SPOT_ENABLED: ${{ vars.GCP_SPOT_RUNNER_ENABLED }}
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           THIS_REPO: ${{ github.repository }}
@@ -93,6 +98,15 @@ jobs:
           use_gcp = bool(want_gcp and is_same_repo and actor_ok)
 
           runs_on = ["self-hosted", "linux", "x64", "gcp-spot"] if use_gcp else ["ubuntu-24.04"]
+          if os.getenv("BLACKSMITH") == "true":
+              if input_gcp == "true":
+                  raise SystemExit("Choose Blacksmith or GCP, not both")
+              if (event_name != "workflow_dispatch" or this_repo != "gpui-mbt/nodecute"
+                      or os.getenv("GITHUB_REF") != "refs/heads/main"
+                      or actor != "f4ah6o" or os.getenv("GITHUB_TRIGGERING_ACTOR") != actor):
+                  raise SystemExit("Blacksmith trial requires owner dispatch on fork main")
+              use_gcp = False
+              runs_on = ["blacksmith-2vcpu-ubuntu-2404"]
 
           if event_name == "workflow_dispatch":
               profile_set = input_profile or "full"
